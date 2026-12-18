@@ -14,8 +14,15 @@ import * as path from "node:path";
 const line =
   "Out of office: my calendar is 17 hours of sleep, one meal I will reject, and violence at 3 a.m.";
 
-if (line.includes("\n") || line.length === 0 || line.length > 110) {
-  throw new Error(`entry line must be one line of 1-110 chars, got ${line.length}`);
+const trimmed = line.trim();
+if (trimmed !== line) {
+  throw new Error("entry line must not have leading or trailing whitespace");
+}
+if (/[\r\n]/.test(line) || line.split("\n").length !== 1) {
+  throw new Error("entry line must be exactly one line");
+}
+if (line.length === 0 || line.length > 110) {
+  throw new Error(`entry line must be 1-110 chars, got ${line.length}`);
 }
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
@@ -24,3 +31,17 @@ fs.mkdirSync(outDir, { recursive: true });
 const file = path.join(outDir, "entry.txt");
 fs.writeFileSync(file, line + "\n", { encoding: "utf8", mode: 0o644 });
 fs.chmodSync(file, 0o644);
+
+// Verify what landed on disk: exactly one non-empty trimmed line
+// (plus the trailing newline) within the character limit.
+const written = fs.readFileSync(file, "utf8");
+const body = written.endsWith("\n") ? written.slice(0, -1) : written;
+if (body.includes("\n") || body.includes("\r")) {
+  throw new Error("entry.txt must contain exactly one line");
+}
+if (body.trim() !== body || body.length === 0 || body.length > 110) {
+  throw new Error(`entry.txt line must be trimmed and 1-110 chars, got ${body.length}`);
+}
+if (body !== line) {
+  throw new Error("entry.txt does not match the selected line");
+}
